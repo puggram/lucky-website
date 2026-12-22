@@ -163,6 +163,14 @@
       <p data-t="okp">Thank you. Your request is saved and we will get back to you.</p>
       <button type="button" class="btn dark" id="again" data-t="okb">Send another</button>
     </div>
+    <div class="ok hand" id="hand" tabindex="-1" hidden>
+      <h3 data-t="hh">One last step!</h3>
+      <p data-t="hp2">Your message is ready, but it is not sent yet. Copy it, then paste it into our chat on Messenger.</p>
+      <textarea id="hand-t" rows="8" readonly aria-label="Message"></textarea>
+      <a class="btn" id="hand-go" href="https://m.me/LuckySausage" target="_blank" rel="noopener" data-t="hg">Copy and open Messenger</a>
+      <button type="button" class="btn dark" id="hand-back" data-t="hb">Change my details</button>
+      <p id="hand-s" role="status"></p>
+    </div>
   </div>
 </section>
 </main>

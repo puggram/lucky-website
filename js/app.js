@@ -5,6 +5,8 @@ const byId = Object.fromEntries(PACKS.map(p => [p.id, p]));
 const store = {get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }};
 const src = id => `img/${id}.webp`;
 
+// GitHub Pages can't store requests, so there the form writes a message that the visitor sends on Messenger.
+const PAGES = location.hostname.endsWith('.github.io');
 let lang = store.get('lucky-lang') === 'km' ? 'km' : 'en';
 let range = 'all', open = false, heat = 2, busy = false;
 let box = (store.get('lucky-box') || '').split(',').filter(id => byId[id]).slice(0, 8);
@@ -19,7 +21,8 @@ function speak() {
   $$('[data-t]').forEach(e => { e.textContent = lang === 'km' ? T.km[e.dataset.t] ?? e.dataset.en : e.dataset.en; });
   $$('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
   feedLabel(); drawHeat(); drawChips(); drawGrid(); drawBox(); drawVids(); err.hidden = true;
-  send.textContent = t(busy ? 'sending' : 'send');
+  send.textContent = t(busy ? 'sending' : PAGES ? 'msend' : 'send');
+  if (PAGES) { $('[data-t=pv]').textContent = t('pvm'); if (!$('#hand').hidden) $('#hand-t').value = message(); $('#hand-s').textContent = ''; }
 }
 // a 14-point star centred on the toggle, big enough at the end to cover the window
 function star(x, y, r) {
@@ -202,13 +205,33 @@ async function save(lead) {
 }
 const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
 let id = newId();
+function message() {
+  const v = n => form.elements[n].value.trim(), label = n => form.elements[n].closest('.f').querySelector('span').textContent;
+  const lines = ['name', 'contact', 'place', ...(sells() ? ['shop'] : [])].map(n => `${label(n)}: ${v(n)}`);
+  if (sells()) lines.push(`${label('kind')}: ${form.elements.kind.selectedOptions[0].textContent}`);
+  if (box.length) lines.push(`${$('[data-t=fx]').textContent}:`, ...box.map(i => '- ' + byId[i][lang].join(', ')));
+  if (v('note')) lines.push(v('note'));
+  return [t('hello'), $(sells() ? '[data-t=i2]' : '[data-t=i1]').textContent, ...lines].join('\n');
+}
+$('#hand-go').onclick = () => {
+  const say = k => { $('#hand-s').textContent = t(k); };
+  if (!navigator.clipboard) return say('nocopy');
+  navigator.clipboard.writeText($('#hand-t').value).then(() => say('copied'), () => say('nocopy'));
+};
+$('#hand-back').onclick = () => { $('#hand').hidden = true; form.hidden = false; $('#f-name').focus(); };
 form.addEventListener('submit', async e => {
   e.preventDefault(); if (busy) return;
   const v = n => form.elements[n].value.trim(), need = ['name', 'contact', 'place', ...(sells() ? ['shop'] : [])];
   let first;
   for (const n of ['name', 'contact', 'place', 'shop']) { const bad = need.includes(n) && !v(n); form.elements[n].setAttribute('aria-invalid', bad); if (bad) first ??= n; }
   if (first) { err.textContent = t(first === 'shop' ? 'badShop' : 'bad'); err.hidden = false; form.elements[first].focus(); return; }
-  err.hidden = true; busy = true; send.disabled = true; send.textContent = t('sending');
+  err.hidden = true;
+  if (PAGES) {
+    $('#hand-t').value = message(); $('#hand-s').textContent = '';
+    form.hidden = true; $('#hand').hidden = false; $('#hand').focus({preventScroll: true}); $('#find').scrollIntoView();
+    return;
+  }
+  busy = true; send.disabled = true; send.textContent = t('sending');
   const lead = {id, at: new Date().toISOString(), lang, intent: sells() ? 'sell' : 'buy', name: v('name'), contact: v('contact'), place: v('place'),
     shop: sells() ? v('shop') : '', kind: sells() ? v('kind') : '', note: v('note'), packs: box.map(i => byId[i].en.join(', '))};
   try {
